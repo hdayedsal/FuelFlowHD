@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FleetTrack Pro</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Using Material Icons for UI elements -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <!-- jsPDF for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <span class="material-icons-round logo-icon">local_shipping</span>
+                <h1>FleetTrack</h1>
+            </div>
+
+            <nav class="main-nav">
+                <a href="#" class="nav-item active" data-target="dashboard">
+                    <span class="material-icons-round">dashboard</span>
+                    Dashboard
+                </a>
+                <a href="#" class="nav-item" data-target="fuel">
+                    <span class="material-icons-round">local_gas_station</span>
+                    Fuel Entry
+                </a>
+                <a href="#" class="nav-item" data-target="tanks">
+                    <span class="material-icons-round">oil_barrel</span>
+                    Tank Stock
+                </a>
+                <a href="#" class="nav-item" data-target="purchases">
+                    <span class="material-icons-round">shopping_cart</span>
+                    Purchases
+                </a>
+                <a href="#" class="nav-item" data-target="maintenance">
+                    <span class="material-icons-round">build</span>
+                    Maintenance
+                </a>
+                <a href="#" class="nav-item" data-target="reports">
+                    <span class="material-icons-round">assessment</span>
+                    Reports
+                </a>
+                <div class="nav-divider"></div>
+                <div class="nav-label">Data Management</div>
+                <a href="#" class="nav-item" data-target="trucks">
+                    <span class="material-icons-round">directions_bus</span>
+                    Trucks
+                </a>
+                <a href="#" class="nav-item" data-target="drivers">
+                    <span class="material-icons-round">person</span>
+                    Drivers
+                </a>
+                <div class="nav-divider"></div>
+                <a href="#" class="nav-item" id="btn-restore-data" style="font-weight: 600; color: var(--primary);">
+                    <span class="material-icons-round">restore_page</span>
+                    Restore Data
+                </a>
+
+                <input type="file" id="restore-file-input" accept=".xlsx, .xls" style="display: none;" hidden>
+            </nav>
+
+            <div class="sidebar-footer">
+                <a href="#" class="nav-item" id="btn-backup-data"
+                    style="margin-bottom: 0.5rem; border: 1px solid var(--border);">
+                    <span class="material-icons-round">cloud_download</span>
+                    Backup to Excel
+                </a>
+
+                <a href="#" class="nav-item" id="btn-share-dashboard"
+                    style="margin-bottom: 1rem; border: 1px solid var(--border);">
+                    <span class="material-icons-round">share</span>
+                    Share Dashboard
+                </a>
+
+                <div class="user-info">
+                    <div class="avatar">OM</div>
+                    <div class="details">
+                        <span class="name">Admin User</span>
+                        <span class="role">Fleet Manager</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="top-bar">
+                <h2 id="page-title">Dashboard</h2>
+                <div class="header-actions" style="display: flex; align-items: center; gap: 10px;">
+                    <button id="btn-edit-dashboard" class="btn-small" style="display: none;">Customize</button>
+                    <div class="date-display" id="current-date">--</div>
+                </div>
+            </header>
+
+            <!-- Views Container -->
+            <div id="views-container">
+                <!-- 1. DASHBOARD VIEW -->
+                <div id="view-dashboard" class="view active">
+                    <div id="dashboard-grid">
+                        <!-- Widget 1: Alerts -->
+                        <div id="widget-alerts" class="dashboard-widget" data-id="widget-alerts">
+                            <div id="dashboard-alerts" class="alerts-container">
+                                <!-- Dynamic Alerts injected here -->
+                                <div class="empty-state">
+                                    <span class="material-icons-round">check_circle</span>
+                                    <p>No Critical Alerts</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Widget 2: Efficiency -->
+                        <div id="widget-efficiency" class="dashboard-widget" data-id="widget-efficiency">
+                            <div class="stat-card list-card">
+                                <div class="stat-icon green"><span class="material-icons-round">trending_up</span></div>
+                                <div class="stat-info expanded">
+                                    <h3>Fleet Efficiency</h3>
+                                    <div id="dashboard-efficiency-list" class="active-list">
+                                        <div class="empty-text">Loading...</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Widget 3: Active Trucks -->
+                        <div id="widget-active-trucks" class="dashboard-widget" data-id="widget-active-trucks">
+                            <div class="stat-card list-card">
+                                <div class="stat-icon blue"><span class="material-icons-round">local_shipping</span>
+                                </div>
+                                <div class="stat-info expanded">
+                                    <h3 id="stat-active-label">Active Trucks</h3>
+                                    <div id="active-trucks-list" class="active-list">
+                                        <span class="stat-value">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Widget 6: Current Stock -->
+                        <div id="widget-tank-stock" class="dashboard-widget span-full" data-id="widget-tank-stock">
+                            <div class="stat-card list-card"
+                                style="background: linear-gradient(135deg, var(--bg-card) 0%, #1e293b 100%);">
+                                <div class="stat-icon"
+                                    style="background: rgba(16, 185, 129, 0.1); color: var(--accent-green);">
+                                    <span class="material-icons-round">oil_barrel</span>
+                                </div>
+                                <div class="stat-info expanded">
+                                    <h3>Current Tank Stock</h3>
+                                    <div style="display: flex; gap: 2rem; margin-top: 1rem;">
+                                        <div style="flex: 1;">
+                                            <p
+                                                style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 5px;">
+                                                Total Diesel (DO)</p>
+                                            <h2 id="dash-stock-do"
+                                                style="color: var(--text-main); font-size: 1.4rem; margin: 0;">0 L</h2>
+                                        </div>
+                                        <div style="flex: 1; border-left: 1px solid var(--border); padding-left: 2rem;">
+                                            <p
+                                                style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 5px;">
+                                                Total Fuel Oil</p>
+                                            <h2 id="dash-stock-fuel"
+                                                style="color: var(--accent-blue); font-size: 1.4rem; margin: 0;">0 L
+                                            </h2>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Widget 7: Energy Analytics -->
+                        <div id="widget-analytics" class="dashboard-widget span-2" data-id="widget-analytics">
+                            <div class="stat-card list-card"
+                                style="background: linear-gradient(135deg, var(--bg-card) 0%, #2d3748 100%);">
+                                <div class="stat-icon"
+                                    style="background: rgba(236, 72, 153, 0.1); color: var(--accent-pink);">
+                                    <span class="material-icons-round">analytics</span>
+                                </div>
+                                <div class="stat-info expanded">
+                                    <h3>Monthly Energy Analytics</h3>
+                                    <div style="display: flex; gap: 2rem; margin-top: 1rem;">
+                                        <div style="flex: 1;">
+                                            <p
+                                                style="color: red; font-size: 0.85rem; margin-bottom: 5px; font-weight: bold;">
+                                                Diesel Oil (DO)</p>
+                                            <div
+                                                style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                                <span
+                                                    style="color: var(--text-muted); font-size: 0.8rem;">Received</span>
+                                                <span id="dash-analytics-do-qty"
+                                                    style="color: var(--text-main); font-weight: 600;">0 L</span>
+                                            </div>
+                                            <div
+                                                style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                                <span style="color: var(--text-muted); font-size: 0.8rem;">Amount</span>
+                                                <span id="dash-analytics-do-amt"
+                                                    style="color: var(--text-main); font-weight: 600;">$0</span>
+                                            </div>
+                                            <div style="display: flex; justify-content: space-between;">
+                                                <span style="color: var(--text-muted); font-size: 0.8rem;">Avg
+                                                    Price</span>
+                                                <span id="dash-analytics-do-avg"
+                                                    style="color: var(--accent-green); font-weight: 600;">$0 / L</span>
+                                            </div>
+                                        </div>
+                                        <div style="flex: 1; border-left: 1px solid var(--border); padding-left: 2rem;">
+                                            <p
+                                                style="color: red; font-size: 0.85rem; margin-bottom: 5px; font-weight: bold;">
+                                                Fuel Oil</p>
+                                            <div
+                                                style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                                <span
+                                                    style="color: var(--text-muted); font-size: 0.8rem;">Received</span>
+                                                <span id="dash-analytics-fuel-qty"
+                                                    style="color: var(--text-main); font-weight: 600;">0 ton</span>
+                                            </div>
+                                            <div
+                                                style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                                <span style="color: var(--text-muted); font-size: 0.8rem;">Amount</span>
+                                                <span id="dash-analytics-fuel-amt"
+                                                    style="color: var(--text-main); font-weight: 600;">$0</span>
+                                            </div>
+                                            <div style="display: flex; justify-content: space-between;">
+                                                <span style="color: var(--text-muted); font-size: 0.8rem;">Avg
+                                                    Price</span>
+                                                <span id="dash-analytics-fuel-avg"
+                                                    style="color: var(--accent-green); font-weight: 600;">$0 /
+                                                    ton</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Widget 4: Fuel Logs -->
+                        <div id="widget-fuel" class="dashboard-widget" data-id="widget-fuel">
+                            <div class="stat-card">
+                                <div class="stat-icon orange"><span
+                                        class="material-icons-round">local_gas_station</span>
+                                </div>
+                                <div class="stat-info">
+                                    <h3 id="stat-fuel-label">Fuel Logs</h3>
+                                    <span class="stat-value" id="stat-fuel-count">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Widget 5: Oil Status -->
+                        <div id="widget-oil" class="dashboard-widget" data-id="widget-oil">
+                            <div class="stat-card list-card">
+                                <div class="stat-icon purple"><span class="material-icons-round">build</span></div>
+                                <div class="stat-info expanded">
+                                    <h3 id="stat-maint-label">Change Oil Status</h3>
+                                    <div id="oil-status-list" class="active-list">
+                                        <span class="stat-value">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1.5 REPORTS VIEW -->
+                <div id="view-reports" class="view">
+                    <div class="list-header" style="flex-wrap: wrap; gap: 1rem;">
+                        <h3>Reports</h3>
+                        <div class="filter-group" style="gap: 10px;">
+                            <select id="report-type"
+                                style="padding: 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+                                <option value="fleet">Fleet Summary (20L)</option>
+                                <option value="truck">Single Truck Daily</option>
+                                <option value="purchases-fuel">Fuel Purchases</option>
+                                <option value="purchases-do">DO Purchases</option>
+                            </select>
+
+                            <select id="report-truck-select" class="hidden"
+                                style="padding: 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+                                <option value="">Select Truck</option>
+                            </select>
+
+                            <input type="month" id="report-month"
+                                style="padding: 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+
+                            <button id="btn-export-pdf" class="btn-small"
+                                style="display: flex; align-items: center; gap: 5px;">
+                                <span class="material-icons-round" style="font-size: 18px;">picture_as_pdf</span>
+                                Export PDF
+                            </button>
+                        </div>
+                    </div>
+                    <div class="data-list" id="report-list">
+                        <!-- Report Table Rendered Here -->
+                    </div>
+                </div>
+
+                <!-- 2. FUEL ENTRY VIEW -->
+                <div id="view-fuel" class="view">
+                    <div class="form-container">
+                        <h3>New Fuel Record</h3>
+                        <form id="fuel-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Date</label>
+                                    <input type="date" id="fuel-date" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Driver</label>
+                                    <select id="fuel-driver" required>
+                                        <option value="">Select Driver</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Truck</label>
+                                    <select id="fuel-truck" required>
+                                        <option value="">Select Truck</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-divider">Odometer & Fuel</div>
+
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Opening Counter <span id="lbl-last-counter"
+                                            class="label-info"></span></label>
+                                    <div class="input-group">
+                                        <input type="number" id="fuel-start" placeholder="0" required>
+                                        <button type="button" id="btn-fetch-last" class="btn-icon"
+                                            title="Fetch Last Closing Counter">
+                                            <span class="material-icons-round">history</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Closing Counter</label>
+                                    <input type="number" id="fuel-end" placeholder="0" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Current Odometer (KM)</label>
+                                    <input type="number" id="fuel-odometer" placeholder="KM" required>
+                                    <div id="odo-alert-msg" class="validation-msg hidden">Must be greater than last
+                                        odometer (<span id="lbl-last-odo">0</span>)</div>
+                                </div>
+                            </div>
+
+                            <div class="calc-result" id="fuel-calc-display">
+                                Calculated: <span id="liters-val">0</span> Liters
+                                <div id="fuel-alert-msg" class="validation-msg hidden">Closing Counter must be higher
+                                    than Opening Counter</div>
+                            </div>
+
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary" id="btn-save-fuel">Save Fuel Record</button>
+                                <button type="button" class="btn-secondary hidden" id="btn-cancel-fuel">Cancel
+                                    Edit</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="list-header" style="margin-top: 2rem;">
+                        <h3>Recent Fuel Entries</h3>
+                    </div>
+                    <div id="fuel-list" class="data-list">
+                        <!-- Fuel items rendered here -->
+                    </div>
+                </div>
+
+                <!-- 2.5 TANKS VIEW -->
+                <div id="view-tanks" class="view">
+                    <div class="form-container">
+                        <h3>Log Daily Tank Measure</h3>
+                        <form id="tank-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Date</label>
+                                    <input type="date" id="tank-date" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Tank Selection</label>
+                                    <select id="tank-select" required>
+                                        <option value="">Select Tank</option>
+                                        <!-- Dynamically populated -->
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-grid align-end">
+                                <div class="form-group">
+                                    <label>Measure (CM)</label>
+                                    <input type="number" id="tank-measure" step="0.1" min="0" placeholder="Enter CM"
+                                        required>
+                                </div>
+                                <div class="form-group">
+                                    <div class="calc-result"
+                                        style="margin: 0; padding: 12px; height: 100%; display: flex; align-items: center;">
+                                        <span
+                                            style="font-size: 0.9rem; color: var(--text-muted); margin-right: 10px;">Available
+                                            Qty:</span>
+                                        <strong id="tank-calc-display"
+                                            style="font-size: 1.2rem; color: var(--accent-green);">0</strong> <span
+                                            style="margin-left:5px">Liters</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="margin-top: 1.5rem;">
+                                <button type="submit" class="btn-primary" id="btn-save-tank">Save Measure</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="list-header" style="margin-top: 2rem;">
+                        <h3>Recent Tank Measures</h3>
+                    </div>
+                    <div id="tanks-list" class="data-list">
+                        <!-- Tank items rendered here -->
+                    </div>
+                </div>
+
+                <!-- 2.6 PURCHASES VIEW -->
+                <div id="view-purchases" class="view">
+                    <div class="form-container">
+                        <h3>Log Fuel/DO Purchase</h3>
+                        <form id="purchase-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Date</label>
+                                    <input type="date" id="purchase-date" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Type</label>
+                                    <select id="purchase-type" required>
+                                        <option value="DO">Diesel Oil (DO)</option>
+                                        <option value="FUEL">Fuel Oil</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Supplier</label>
+                                    <input type="text" id="purchase-supplier" placeholder="e.g. Daltex" required>
+                                </div>
+                            </div>
+
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Quantity</label>
+                                    <input type="number" id="purchase-qty" step="0.1" min="0" placeholder="0" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Unit</label>
+                                    <select id="purchase-unit" required>
+                                        <option value="Liters">Liters</option>
+                                        <option value="Ton">Ton</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Price</label>
+                                    <input type="number" id="purchase-price" step="0.01" min="0" placeholder="0.00"
+                                        required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Total Amount</label>
+                                    <input type="text" id="purchase-amount" readonly
+                                        style="background: var(--bg-hover); font-weight: bold;">
+                                </div>
+                            </div>
+
+                            <div class="form-actions" style="margin-top: 1.5rem;">
+                                <button type="submit" class="btn-primary" id="btn-save-purchase">Save Purchase</button>
+                                <button type="button" class="btn-secondary hidden" id="btn-cancel-purchase">Cancel
+                                    Edit</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="list-header" style="margin-top: 2rem;">
+                        <h3>Purchase History</h3>
+                    </div>
+                    <div id="purchases-list" class="data-list">
+                        <!-- Purchase items rendered here -->
+                    </div>
+                </div>
+
+                <!-- 3. MAINTENANCE VIEW -->
+                <div id="view-maintenance" class="view">
+                    <div class="form-container">
+                        <h3>Log Oil Maintenance</h3>
+                        <form id="maint-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Date</label>
+                                    <input type="date" id="maint-date" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Truck</label>
+                                    <select id="maint-truck" required>
+                                        <option value="">Select Truck</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Current Mileage</label>
+                                    <input type="number" id="maint-current-km" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Next Service Mileage</label>
+                                    <input type="number" id="maint-next-km" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Notes</label>
+                                <textarea id="maint-notes" rows="3"></textarea>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary" id="btn-save-maint">Log Maintenance</button>
+                                <button type="button" class="btn-secondary hidden" id="btn-cancel-maint">Cancel
+                                    Edit</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="list-header" style="margin-top: 2rem;">
+                        <h3>Recent Maintenance Logs</h3>
+                    </div>
+                    <div id="maint-list" class="data-list">
+                        <!-- Maint items rendered here -->
+                    </div>
+                </div>
+
+                <!-- 4. TRUCKS VIEW -->
+                <div id="view-trucks" class="view">
+                    <div class="list-header">
+                        <h3>Fleet Inventory</h3>
+                        <button class="btn-small" id="btn-add-truck">+ Add Truck</button>
+                    </div>
+                    <div id="trucks-list" class="data-list">
+                        <!-- Truck items rendered here -->
+                    </div>
+
+                    <!-- Modal for adding trucks (simplified as inline form for now, or use dialog) -->
+                    <dialog id="truck-dialog" class="modal">
+                        <form id="truck-form" method="dialog">
+                            <h3>Add New Truck</h3>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Brand</label>
+                                    <input type="text" id="truck-brand" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Plate Number</label>
+                                    <input type="text" id="truck-id" placeholder="e.g. ABC-1234" required>
+                                </div>
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Engine No</label>
+                                    <input type="text" id="truck-engine" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Chassis No</label>
+                                    <input type="text" id="truck-chassis" required>
+                                </div>
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>License Expiry</label>
+                                    <input type="date" id="truck-license-exp" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Insurance Co.</label>
+                                    <input type="text" id="truck-insurance-co" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Insurance Expiry</label>
+                                <input type="date" id="truck-insurance-exp" required>
+                            </div>
+                            <div class="modal-actions">
+                                <button type="button" class="btn-secondary" id="close-truck-dialog">Cancel</button>
+                                <button type="submit" class="btn-primary">Save Truck</button>
+                            </div>
+                        </form>
+                    </dialog>
+                </div>
+
+                <!-- 5. DRIVERS VIEW -->
+                <div id="view-drivers" class="view">
+                    <div class="list-header">
+                        <h3>Driver Directory</h3>
+                        <button class="btn-small" id="btn-add-driver">+ Add Driver</button>
+                    </div>
+                    <div id="drivers-list" class="data-list">
+                        <!-- Driver items rendered here -->
+                    </div>
+
+                    <dialog id="driver-dialog" class="modal">
+                        <form id="driver-form" method="dialog">
+                            <h3>Add New Driver</h3>
+                            <div class="form-group">
+                                <label>Full Name</label>
+                                <input type="text" id="driver-name" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Phone Number</label>
+                                <input type="tel" id="driver-phone">
+                            </div>
+                            <div class="form-group">
+                                <label>License Type</label>
+                                <select id="driver-license">
+                                    <option value="Heavy">Heavy Vehicle</option>
+                                    <option value="Light">Light Vehicle</option>
+                                    <option value="Hazardous">Hazardous Materials</option>
+                                </select>
+                            </div>
+                            <div class="modal-actions">
+                                <button type="button" class="btn-secondary" id="close-driver-dialog">Cancel</button>
+                                <button type="submit" class="btn-primary">Save Driver</button>
+                            </div>
+                        </form>
+                    </dialog>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast-container"></div>
+
+    <script src="script.js?v=2"></script>
+</body>
+
+</html>
